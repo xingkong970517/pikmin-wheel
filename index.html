@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>皮克敏風格活動轉盤</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    /* 薄荷綠漸層背景 */
+    background: linear-gradient(180deg, #7cd4b8 0%, #aee6d1 75%, #6ab344 75%);
+    font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* 草地圓弧山丘裝飾（還原第一張圖的立體草地） */
+  .meadow {
+    position: absolute;
+    bottom: -140px;
+    width: 150vw;
+    height: 300px;
+    background: radial-gradient(ellipse at center, #7cc952 0%, #5ca338 70%);
+    border-radius: 50%;
+    box-shadow: inset 0 12px 25px rgba(255, 255, 255, 0.25);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* 飄浮裝飾小花與光點 */
+  .deco-petal {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.55);
+    border-radius: 50% 0 50% 0;
+    animation: drift 8s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+  @keyframes drift {
+    0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+    20% { opacity: 0.8; }
+    80% { opacity: 0.8; }
+    100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* 轉盤外框與頂部指針 */
+  .wheel-wrapper {
+    position: relative;
+    width: 350px;
+    height: 350px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 16px;
+    z-index: 5;
+  }
+
+  /* 頂部紅色小指針（用來指示停在哪一格） */
+  .pointer {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 26px solid #ff5252;
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25));
+    z-index: 20;
+  }
+
+  /* 背景淡光環裝飾 */
+  .wheel-ring {
+    position: absolute;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    border: 4px dashed rgba(255, 255, 255, 0.45);
+    pointer-events: none;
+  }
+
+  /* 會跟著一起旋轉的轉盤主體 */
+  .wheel-rotor {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform: rotate(0deg);
+    transition: transform 4.2s cubic-bezier(0.15, 0.85, 0.25, 1);
+  }
+
+  /* 單一獎勵卡片 */
+  .slot {
+    position: absolute;
+    width: 92px;
+    height: 92px;
+    top: 50%;
+    left: 50%;
+    margin-top: -46px;
+    margin-left: -46px;
+    border-radius: 18px;
+    background: rgba(235, 252, 246, 0.88);
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  /* 卡片內部容器（負責反向旋轉，讓圖案跟數字永遠朝上！） */
+  .slot-inner {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transform: rotate(0deg);
+    transition: transform 4.2s cubic-bezier(0.15, 0.85, 0.25, 1);
+  }
+
+  .slot.rainbow {
+    background: linear-gradient(135deg, #ffd1dc, #fff3b0, #c1f0dc, #cce5ff, #e6ccff);
+  }
+  .slot.gold {
+    background: linear-gradient(180deg, #fff5d6 0%, #f3d078 100%);
+  }
+  .slot.ticket-bg {
+    background: linear-gradient(180deg, #fff8eb 0%, #ffd996 100%);
+  }
+
+  /* 中獎時該格發光放大 */
+  .slot.winner {
+    border-color: #ffeb3b;
+    box-shadow: 0 0 22px #fff176, 0 0 10px #ff9800;
+    z-index: 15;
+  }
+
+  .badge {
+    position: absolute;
+    top: 6px;
+    left: 9px;
+    font-size: 19px;
+    font-weight: 800;
+    color: #2f3e38;
+    line-height: 1;
+  }
+
+  .icon {
+    width: 56px;
+    height: 56px;
+    margin-top: 8px;
+  }
+  .slot.no-badge .icon {
+    margin-top: 0;
+    width: 66px;
+    height: 66px;
+  }
+
+  /* 底部點擊區與小黃花裝飾 */
+  .trigger-area {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    z-index: 10;
+    transition: transform 0.15s ease;
+  }
+  .trigger-area:active {
+    transform: scale(0.95);
+  }
+  .trigger-area.disabled {
+    pointer-events: none;
+    opacity: 0.85;
+  }
+
+  /* 還原第一張圖文字後方的黃色花朵裝飾 */
+  .bg-flower {
+    position: absolute;
+    top: -28px;
+    width: 90px;
+    height: 90px;
+    z-index: -1;
+    opacity: 0.9;
+    animation: slowSpin 16s linear infinite;
+  }
+  @keyframes slowSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .spin-text {
+    font-size: 26px;
+    font-weight: 900;
+    color: #ffd524;
+    letter-spacing: 2px;
+    text-shadow:
+      -2px -2px 0 #fff,
+       2px -2px 0 #fff,
+      -2px  2px 0 #fff,
+       2px  2px 0 #fff,
+       0px  4px 6px rgba(0, 0, 0, 0.25);
+    margin-bottom: 8px;
+    animation: floatText 1.6s ease-in-out infinite;
+  }
+
+  @keyframes floatText {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
+  /* 還原糖果袋造型禮物包（加上鋸齒邊緣與 5 週年徽章） */
+  .gift-pack {
+    width: 118px;
+    height: 76px;
+    background: linear-gradient(135deg, #e5c6f7 0%, #f8e1a6 50%, #c8b6f2 100%);
+    border-radius: 10px;
+    border-top: 4px dashed #fff;
+    border-bottom: 4px dashed #fff;
+    border-left: 3px solid #fff;
+    border-right: 3px solid #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.25);
+    position: relative;
+    transform: rotate(-4deg);
+  }
+  .gift-pack span {
+    font-size: 34px;
+    font-weight: 900;
+    color: #ff5e9c;
+    text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff;
+  }
+
+  /* 中獎彈出視窗 */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+  .modal.show {
+    display: flex;
+  }
+  .modal-card {
+    background: #fff;
+    padding: 24px 36px;
+    border-radius: 24px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    animation: popIn 0.25s ease-out;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-card h2 {
+    margin: 0 0 12px;
+    color: #3b5249;
+    font-size: 22px;
+  }
+  .modal-reward-icon {
+    width: 90px;
+    height: 90px;
+    margin: 0 auto 12px;
+  }
+  .modal-card p {
+    font-size: 18px;
+    font-weight: bold;
+    color: #e67e22;
+    margin: 0 0 18px;
+  }
+  .modal-btn {
+    background: #6ab344;
+    color: #fff;
+    border: none;
+    padding: 10px 28px;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 99px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 背景飄浮花瓣裝飾 -->
+  <div class="deco-petal" style="left: 15%; animation-delay: 0s;"></div>
+  <div class="deco-petal" style="left: 45%; animation-delay: 2.5s;"></div>
+  <div class="deco-petal" style="left: 78%; animation-delay: 5s;"></div>
+  <div class="deco-petal" style="left: 88%; animation-delay: 1.2s;"></div>
+
+  <!-- 六角形旋轉轉盤 -->
+  <div class="wheel-wrapper">
+    <div class="pointer"></div>
+    <div class="wheel-ring"></div>
+    <div class="wheel-rotor" id="wheelRotor"></div>
+  </div>
+
+  <!-- 底部點擊旋轉區（含背景黃花裝飾） -->
+  <div class="trigger-area" id="spinTrigger">
+    <svg class="bg-flower" viewBox="0 0 100 100">
+      <circle cx="50" cy="22" r="16" fill="#ffe066"/>
+      <circle cx="77" cy="42" r="16" fill="#ffe066"/>
+      <circle cx="67" cy="74" r="16" fill="#ffe066"/>
+      <circle cx="33" cy="74" r="16" fill="#ffe066"/>
+      <circle cx="23" cy="42" r="16" fill="#ffe066"/>
+      <circle cx="50" cy="50" r="14" fill="#fff9db"/>
+    </svg>
+    <div class="spin-text">點擊就能旋轉！</div>
+    <div class="gift-pack"><span>5</span></div>
+  </div>
+
+  <!-- 立體草地 -->
+  <div class="meadow"></div>
+
+  <!-- 中獎提示視窗 -->
+  <div class="modal" id="resultModal">
+    <div class="modal-card">
+      <h2>恭喜獲得獎勵！</h2>
+      <div class="modal-reward-icon" id="modalIcon"></div>
+      <p id="modalText"></p>
+      <button class="modal-btn" id="closeModal">確定</button>
+    </div>
+  </div>
+
+<script>
+  const ICONS = {
+    snowGlobe: `
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <circle cx="50" cy="44" r="34" fill="#e0f7fa" stroke="#b2ebf2" stroke-width="3"/>
+        <polygon points="50,24 32,44 68,44" fill="#6d4c41"/>
+        <polygon points="50,24 38,38 62,38" fill="#ffffff"/>
+        <rect x="38" y="44" width="24" height="18" fill="#d7ccc8"/>
+        <rect x="46" y="50" width="8" height="12" fill="#5d4037"/>
+        <path d="M22,60 Q50,68 78,60 L74,72 Q50,78 26,72 Z" fill="#ffffff"/>
+        <rect x="28" y="72" width="44" height="12" rx="4" fill="#a1887f"/>
+        <rect x="24" y="82" width="52" height="8" rx="4" fill="#795548"/>
+      </svg>`,
+    petals: `
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <path d="M35,25 Q50,10 65,25 L78,72 Q78,88 50,88 Q22,88 22,72 Z" fill="#f5e6d3" stroke="#d7ccc8" stroke-width="3"/>
+        <path d="M38,25 L62,25 L58,15 L42,15 Z" fill="#d7ccc8"/>
+        <circle cx="42" cy="55" r="10" fill="#5c6bc0"/>
+        <circle cx="58" cy="52" r="11" fill="#3f51b5"/>
+        <circle cx="50" cy="68" r="11" fill="#7986cb"/>
+        <circle cx="38" cy="70" r="9" fill="#3949ab"/>
+        <circle cx="62" cy="68" r="9" fill="#5c6bc0"/>
+        <circle cx="50" cy="58" r="4" fill="#fff59d"/>
+      </svg>`,
+    goldSeedling: `
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <defs>
+          <radialGradient id="goldPot" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fff59d"/>
+            <stop offset="55%" stop-color="#fbc02d"/>
+            <stop offset="100%" stop-color="#b78103"/>
+          </radialGradient>
+        </defs>
+        <path d="M50,35 Q50,18 66,14 Q62,30 50,35 Z" fill="#66bb6a"/>
+        <path d="M50,35 Q48,22 34,20 Q38,32 50,35 Z" fill="#81c784"/>
+        <rect x="48" y="30" width="4" height="12" fill="#4caf50"/>
+        <ellipse cx="50" cy="64" rx="30" ry="25" fill="url(#goldPot)"/>
+        <ellipse cx="50" cy="43" rx="22" ry="6" fill="#8d6e63" stroke="#fbc02d" stroke-width="3"/>
+      </svg>`,
+    mushroomTicket: `
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <g transform="rotate(-38 50 50)">
+          <rect x="12" y="26" width="76" height="48" rx="6" fill="#fff6d6" stroke="#f5a623" stroke-width="3"/>
+          <rect x="60" y="26" width="28" height="48" rx="4" fill="#f27922"/>
+          <circle cx="70" cy="36" r="4.5" fill="#fff6d6"/>
+          <circle cx="81" cy="46" r="4.5" fill="#fff6d6"/>
+          <circle cx="71" cy="60" r="5" fill="#fff6d6"/>
+          <line x1="60" y1="26" x2="60" y2="74" stroke="#fff6d6" stroke-width="3" stroke-dasharray="4 3"/>
+          <circle cx="60" cy="50" r="7.5" fill="#fff8eb" stroke="#f5a623" stroke-width="2"/>
+          <path d="M24,52 C24,38 48,38 48,52 Z" fill="#e85d1a"/>
+          <circle cx="31" cy="46" r="2.2" fill="#fff6d6"/>
+          <circle cx="40" cy="45" r="2.5" fill="#fff6d6"/>
+          <rect x="31" y="52" width="10" height="10" rx="3" fill="#fff6d6" stroke="#e85d1a" stroke-width="3"/>
+        </g>
+      </svg>`
+  };
+
+  const REWARDS = [
+    { name: "雪花球 x50", count: "50", icon: ICONS.snowGlobe, styleClass: "" },
+    { name: "雪花球 x50", count: "50", icon: ICONS.snowGlobe, styleClass: "" },
+    { name: "蘑菇挑戰券 x1", count: "1", icon: ICONS.mushroomTicket, styleClass: "ticket-bg" },
+    { name: "雪花球 x50", count: "50", icon: ICONS.snowGlobe, styleClass: "" },
+    { name: "藍色花瓣 x20", count: "20", icon: ICONS.petals, styleClass: "gold" },
+    { name: "金色花盆", count: "", icon: ICONS.goldSeedling, styleClass: "rainbow no-badge" }
+  ];
+
+  const wheelRotor = document.getElementById("wheelRotor");
+  const spinTrigger = document.getElementById("spinTrigger");
+  const resultModal = document.getElementById("resultModal");
+  const modalIcon = document.getElementById("modalIcon");
+  const modalText = document.getElementById("modalText");
+  const closeModal = document.getElementById("closeModal");
+
+  const RADIUS = 126;
+  let currentRotation = 0;
+  let isSpinning = false;
+
+  REWARDS.forEach((item, index) => {
+    const angleDeg = index * 60;
+    const slot = document.createElement("div");
+    slot.className = `slot ${item.styleClass}`;
+    slot.id = `slot-${index}`;
+    slot.style.transform = `rotate(${angleDeg}deg) translateY(-${RADIUS}px) rotate(-${angleDeg}deg)`;
+
+    slot.innerHTML = `
+      <div class="slot-inner">
+        ${item.count ? `<span class="badge">${item.count}</span>` : ""}
+        <div class="icon">${item.icon}</div>
+      </div>
+    `;
+    wheelRotor.appendChild(slot);
+  });
+
+  function startSpin() {
+    if (isSpinning) return;
+    isSpinning = true;
+    spinTrigger.classList.add("disabled");
+    document.querySelectorAll(".slot").forEach(el => el.classList.remove("winner"));
+
+    const targetIndex = Math.floor(Math.random() * REWARDS.length);
+    const targetAngle = (360 - targetIndex * 60) % 360;
+    const currentMod = currentRotation % 360;
+    const delta = (targetAngle - currentMod + 360) % 360;
+
+    currentRotation += 1800 + delta;
+
+    wheelRotor.style.transform = `rotate(${currentRotation}deg)`;
+    document.querySelectorAll(".slot-inner").forEach(inner => {
+      inner.style.transform = `rotate(-${currentRotation}deg)`;
+    });
+
+    setTimeout(() => {
+      const wonSlot = document.getElementById(`slot-${targetIndex}`);
+      wonSlot.classList.add("winner");
+
+      const won = REWARDS[targetIndex];
+      modalIcon.innerHTML = won.icon;
+      modalText.textContent = won.name;
+      resultModal.classList.add("show");
+
+      isSpinning = false;
+      spinTrigger.classList.remove("disabled");
+    }, 4300);
+  }
+
+  spinTrigger.addEventListener("click", startSpin);
+  closeModal.addEventListener("click", () => resultModal.classList.remove("show"));
+</script>
+</body>
+</html>
